@@ -51,6 +51,13 @@ function validate(posts: unknown[]): string[] {
   if (new Set(urls).size !== urls.length) {
     throw new Error("POSTS.json lists a post address twice");
   }
+  // A post may not be one of @makefunai's own: the entry answers pool
+  // posts, it never names a pool post as its own post.
+  for (const post of urls) {
+    if (post.split("/")[3] === "makefunai") {
+      throw new Error(`A post must not be one of @makefunai's own: ${post}`);
+    }
+  }
   return urls;
 }
 
@@ -67,4 +74,7 @@ try {
 }
 
 console.log(`Validated ${posts.length} post(s) from @${posts[0].split("/")[3]} for boost-x-daily-20261209-2000.`);
+for (const post of posts) {
+  console.log(` - ${post}`);
+}
 process.exit(0);
