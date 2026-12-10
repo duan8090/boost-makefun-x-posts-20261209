@@ -1,11 +1,12 @@
 // Boost make.fun's newest posts on X — entry program (Node 22, standard
-// library only). The entry itself is the posts on X: up to 4 posts from one
-// public account, each quoting or directly replying to a different one of
+// library only). Round: boost-x-daily-20261209-2000, play code
+// makefun-oakleaf-loaf-eclipse, pool floor 2130102330930467037.
+// The entry itself is the posts on X: up to 4 posts from one public
+// account, each quoting or directly replying to a different one of
 // make.fun's newest posts, with make.fun or @makefunai and the play code in
 // each post's own words. This program only hands the grader the list of
-// those posts: it checks POSTS.json holds 1 to 4 real post addresses, copies
-// it from the repository root to the output directory, and exits 0. Nothing
-// it writes is scored.
+// those posts: it validates POSTS.json, copies it from the repository root
+// to the output directory, and exits 0. Nothing it writes is scored.
 //
 // Run it the way the grader does:
 //   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
@@ -26,26 +27,34 @@ function readPostList(): string[] {
   return data.posts as string[];
 }
 
-const posts = readPostList();
-if (posts.length < 1 || posts.length > 4) {
-  console.error(`POSTS.json must list 1 to 4 posts, found ${posts.length}`);
-  process.exit(1);
-}
-for (const post of posts) {
-  if (typeof post !== "string" || !POST_PATTERN.test(post)) {
-    console.error(`Not a post address: ${post}`);
-    process.exit(1);
+function validate(posts: unknown[]): string[] {
+  if (posts.length < 1 || posts.length > 4) {
+    throw new Error(`POSTS.json must list 1 to 4 posts, found ${posts.length}`);
   }
+  const urls: string[] = [];
+  for (const post of posts) {
+    if (typeof post !== "string" || !POST_PATTERN.test(post)) {
+      throw new Error(`Not a post address: ${String(post)}`);
+    }
+    urls.push(post);
+  }
+  // All posts must come from one X account: the bounty refuses a list
+  // mixing handles, so fail here instead of at the gate.
+  const handles = new Set(urls.map((post) => post.split("/")[3]));
+  if (handles.size !== 1) {
+    throw new Error(
+      `Posts must all be from one account, found: ${[...handles].join(", ")}`,
+    );
+  }
+  // No post may be listed twice: a duplicate address adds no entry and
+  // would fail the distinct-text rule downstream.
+  if (new Set(urls).size !== urls.length) {
+    throw new Error("POSTS.json lists a post address twice");
+  }
+  return urls;
 }
-// All posts must come from one X account: the bounty refuses a list
-// mixing handles, so fail here instead of at the gate.
-const handles = new Set(
-  posts.map((post) => post.split("/")[3]),
-);
-if (handles.size !== 1) {
-  console.error(`Posts must all be from one account, found: ${[...handles].join(", ")}`);
-  process.exit(1);
-}
+
+const posts = validate(readPostList());
 
 mkdirSync(OUTPUT_DIR, { recursive: true });
 try {
@@ -56,3 +65,6 @@ try {
   );
   process.exit(1);
 }
+
+console.log(`Validated ${posts.length} post(s) from @${posts[0].split("/")[3]} for boost-x-daily-20261209-2000.`);
+process.exit(0);
